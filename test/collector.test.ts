@@ -1,4 +1,4 @@
-import type { ExtensionContext, MessageEndEvent, MessageUpdateEvent } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext, MessageEndEvent, MessageUpdateEvent, ToolInfo } from "@earendil-works/pi-coding-agent";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,6 +114,32 @@ describe("TraceCollector", () => {
 			content: "Injected context",
 			display: false,
 		});
+	});
+
+	it("handles tools containing non-cloneable functions without throwing DOMException", () => {
+		const snapshot = createSnapshot();
+		const store = new TraceStore(snapshot);
+		const collector = new TraceCollector(store, () => snapshot);
+		const context = { getSystemPrompt: () => "system", model: undefined } as unknown as ExtensionContext;
+
+		const toolWithFunction = {
+			name: "codemode",
+			description: "run javascript",
+			parameters: { type: "object", properties: {} },
+			reachesTools: (input: { code: string }) => ["bash"],
+		} as unknown as ToolInfo;
+
+		expect(() => collector.setTools([toolWithFunction])).not.toThrow();
+		collector.onContext({ type: "context", messages: [] }, context);
+
+		const call = store.getCalls()[0];
+		expect(call.context?.tools).toEqual([
+			{
+				name: "codemode",
+				description: "run javascript",
+				parameters: { type: "object", properties: {} },
+			},
+		]);
 	});
 });
 

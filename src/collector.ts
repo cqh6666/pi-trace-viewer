@@ -11,7 +11,7 @@ import type {
 	ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessageEvent, Tool } from "@earendil-works/pi-ai";
-import { redactHeaders, redactSensitive } from "./security.ts";
+import { redactHeaders, redactSensitive, sanitizeTools } from "./security.ts";
 import { TraceStore } from "./store.ts";
 import type { CallKind, CompactAssistantEvent, SessionSnapshot } from "./types.ts";
 import { toTraceModel } from "./types.ts";
@@ -45,7 +45,7 @@ export class TraceCollector {
 	}
 
 	setTools(tools: ToolInfo[]): void {
-		this.tools = structuredClone(tools);
+		this.tools = sanitizeTools(tools);
 	}
 
 	startTurn(turnIndex: number): void {
@@ -111,7 +111,7 @@ export class TraceCollector {
 			type: "provider_request",
 			callId: call.id,
 			attempt: call.attempt,
-			payload: redactSensitive(structuredClone(event.payload)),
+			payload: redactSensitive(event.payload),
 		});
 	}
 

@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@earendil-works/pi-coding-agent";
 import { TraceCollector } from "./collector.ts";
+import { sanitizeTools } from "./security.ts";
 import { closeViewerController, getViewerController, type ViewerController } from "./server.ts";
 import type { SessionSnapshot } from "./types.ts";
 
@@ -138,7 +139,7 @@ function snapshotFromContext(
 		entries: structuredClone(manager.getEntries()),
 		leafId: manager.getLeafId(),
 		systemPrompt: systemPrompt || ctx.getSystemPrompt(),
-		tools: structuredClone(tools),
+		tools: sanitizeTools(tools),
 		active,
 		updatedAt: new Date().toISOString(),
 	};

@@ -1,5 +1,6 @@
+import type { ToolInfo } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { redactHeaders, redactSensitive } from "../src/security.ts";
+import { redactHeaders, redactSensitive, sanitizeClone, sanitizeTools } from "../src/security.ts";
 
 describe("redaction", () => {
 	it("redacts credential-shaped keys without removing observable content", () => {
@@ -26,5 +27,39 @@ describe("redaction", () => {
 		const input: Record<string, unknown> = {};
 		input.self = input;
 		expect(redactSensitive(input)).toEqual({ self: "[Circular]" });
+	});
+
+	it("safely clones objects and strips function properties", () => {
+		const tool = {
+			name: "codemode",
+			description: "execute code",
+			parameters: { type: "object", properties: { code: { type: "string" } } },
+			reachesTools: (input: { code: string }) => ["read", "write"],
+			nested: {
+				helper: () => true,
+				valid: 123,
+			},
+		} as unknown as ToolInfo;
+
+		const sanitized = sanitizeTools([tool]);
+		expect(sanitized).toEqual([
+			{
+				name: "codemode",
+				description: "execute code",
+				parameters: { type: "object", properties: { code: { type: "string" } } },
+				nested: { valid: 123 },
+			},
+		]);
+		expect("reachesTools" in sanitized[0]).toBe(false);
+		expect("helper" in (sanitized[0] as any).nested).toBe(false);
+	});
+
+	it("omits functions in redactSensitive payloads", () => {
+		const input = {
+			model: "gpt-4",
+			callback: () => "fn",
+			nested: { fn: () => {} },
+		};
+		expect(redactSensitive(input)).toEqual({ model: "gpt-4", nested: {} });
 	});
 });
